@@ -85,8 +85,6 @@ public sealed class SafetyService : ISafetyService
 
         try
         {
-            ApplySessionGuard.MarkComplete();
-
             // 1. Extension plugins first (MMCSS, mouse accel, process prio)
             try
             {
@@ -134,6 +132,13 @@ public sealed class SafetyService : ISafetyService
                         restoredFromBackup = true;
                     }
                 }
+                else if (sessionId.HasValue)
+                {
+                    errors.Add(
+                        "Crash recovery backup is unavailable: " +
+                        latest.Message +
+                        (string.IsNullOrWhiteSpace(latest.Detail) ? "" : " · " + latest.Detail));
+                }
                 else
                 {
                     messages.Add("JSON backup not found — soft fallback.");
@@ -179,9 +184,14 @@ public sealed class SafetyService : ISafetyService
             if (messages.Count > 0)
                 summary += " " + string.Join(" · ", messages.Take(6));
 
-            return errors.Count == 0
-                ? OperationResult.Ok(summary)
-                : OperationResult.Fail(summary, detail: string.Join("; ", errors));
+            if (errors.Count == 0)
+            {
+                // Do not discard the recovery marker until every restore step succeeded.
+                ApplySessionGuard.MarkComplete();
+                return OperationResult.Ok(summary);
+            }
+
+            return OperationResult.Fail(summary, detail: string.Join("; ", errors));
         }
         catch (Exception ex)
         {
