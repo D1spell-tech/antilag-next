@@ -150,8 +150,10 @@ public sealed class SafetyService : ISafetyService
             }
 
             // 4. If no scheme restored — Balanced (safe default)
-            if (!restoredFromBackup)
+            if (!restoredFromBackup && !sessionId.HasValue)
             {
+                // Balanced is only a manual-reset fallback; crash recovery must not invent
+                // a new power state when the apply-session backup cannot be loaded.
                 var setActive = _power.SetActiveScheme(PowerGuids.SchemeBalanced);
                 if (setActive.Success) messages.Add("Scheme: Balanced");
                 else errors.Add(setActive.Message);
