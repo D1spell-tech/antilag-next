@@ -318,18 +318,18 @@ public sealed class ProfileService : IProfileService
             // 10. ActiveState only on full success — partial apply must not claim "active"
             if (errors.Count == 0)
             {
-                if (commit.Success)
-                    ApplySessionGuard.MarkComplete();
                 // Store stable UI id (gaming/office/max) so UI can localize the name
                 ActiveStateStore.MarkActive(OptimizationProfile.UiId(profile.Kind));
+                if (commit.Success)
+                    ApplySessionGuard.MarkComplete();
                 return OperationResult.Ok(
                     $"Profile '{profile.Name}' applied. " + string.Join(" ", messages));
             }
 
             // Clear the marker only if the partial result was durably committed.
+            ActiveStateStore.MarkInactive();
             if (commit.Success)
                 ApplySessionGuard.MarkComplete();
-            ActiveStateStore.MarkInactive();
             return OperationResult.Fail(
                 $"Profile '{profile.Name}' applied partially.",
                 detail: string.Join("; ", errors) + " | " + string.Join(" ", messages),
